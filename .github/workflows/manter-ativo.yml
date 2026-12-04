@@ -1,12 +1,13 @@
 # Mantém o banco de dados (Supabase, plano gratuito) acordado.
 # O Supabase pausa projetos gratuitos com pouca atividade em 7 dias; segundo a
 # documentação, "algumas consultas ao banco por dia" costumam bastar. Por isso o
-# despertador consulta 4 vezes ao dia (a cada 3 dias não foi suficiente).
+# despertador roda de hora em hora (o GitHub costuma pular parte dos horários
+# agendados; 4 vezes ao dia acabou virando 1) e faz várias consultas por vez.
 name: Manter o banco ativo
 
 on:
   schedule:
-    - cron: '17 */6 * * *'    # 4 vezes ao dia (a cada 6 horas)
+    - cron: '17 * * * *'      # de hora em hora
   workflow_dispatch:           # permite rodar na mão, pela aba Actions
 
 jobs:
@@ -23,3 +24,8 @@ jobs:
               -H "apikey: $CHAVE" -H "Authorization: Bearer $CHAVE"
             echo
           done
+          # mesma consulta que a página de agendamento faz (horários ocupados)
+          DE=$(date -u +%Y-%m-%dT%H:%M:%SZ); ATE=$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)
+          curl -fsS --retry 3 --retry-delay 20 -X POST "$URL/rest/v1/rpc/horarios_ocupados" \
+            -H "apikey: $CHAVE" -H "Authorization: Bearer $CHAVE" -H 'Content-Type: application/json' \
+            -d "{\"p_de\":\"$DE\",\"p_ate\":\"$ATE\"}" > /dev/null && echo "agenda ok"
